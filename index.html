@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="Badminton"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@200..700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@200..700&display=swap" rel="stylesheet" crossorigin/>
 <style>
   /* ── TOKENS ──────────────────────────────────────────────
      Two grounds: a light "top" and a black "sheet". Each ground
@@ -130,6 +130,10 @@
     box-shadow: var(--lift);
   }
   .bar h1 { font-size: 21px; font-weight: 400; text-align: center; letter-spacing: -0.01em; }
+  .bar-title { text-align: center; min-width: 0; }
+  .bar-title small { display: block; margin-top: -1px; font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-title small[hidden] { display: none; }
+  .bar-title small.bad { color: var(--bad); }
   .bar button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; position: relative; }
   .logo { width: 32px; height: 32px; fill: currentColor; }
   .bars { display: grid; gap: 7px; }
@@ -703,7 +707,7 @@
 <header>
   <div class="bar">
     <button onclick="switchTab('record')" aria-label="Badminton Tracker, go to Record"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></button>
-    <h1 id="page-title">Record</h1>
+    <div class="bar-title"><h1 id="page-title">Record</h1><small id="net-note" role="status" hidden></small></div>
     <button id="menu-btn" onclick="toggleMenu()" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span class="bars"><i></i><i></i></span></button>
   </div>
 </header>
@@ -714,7 +718,7 @@
     <button class="menu-row" id="theme-toggle" onclick="toggleTheme()"><span id="theme-label">Dark theme</span><svg class="ic" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg></button>
     <button class="menu-row" id="install-row" onclick="installApp()" hidden><span>Install app</span><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></button>
     <div class="menu-row"><span>Date dots</span><span class="note"><span class="key"><i style="background:var(--ink)"></i>Session</span><span class="key"><i style="background:var(--dot-one)"></i>Singles</span><span class="key"><i style="background:var(--dot-two)"></i>Doubles</span></span></div>
-    <div class="menu-row"><span>Database</span><span id="fb-status-header" class="note">Connecting</span></div>
+    <div class="menu-row"><span>Connection</span><span id="fb-status-header" class="note">Connecting</span></div>
     <div class="menu-row"><span>Visits</span><img src="https://visitor-badge.laobi.icu/badge?page_id=badminton.tracker.app&left_color=%230d0d0e&right_color=%23566812&left_text=Visits" alt="Visitor count" height="20"/></div>
   </div>
 </div>
@@ -763,7 +767,7 @@
   </div>
   <div class="sheet has-notch">
     <button class="notch" onclick="toggleFold()" aria-expanded="true" aria-label="Show or hide the overview"><svg class="tab-shape" viewBox="0 0 148 31" aria-hidden="true"><path d="M0 0H148C133 0 128 5 122 15C116 26 109 31 97 31H51C39 31 32 26 26 15C20 5 15 0 0 0Z"/></svg><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></button>
-    <div id="no-firebase-record" class="config-banner" style="display:none" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>Can't reach the database. Check your internet, then reload.</div>
+    <div id="no-firebase-record" class="config-banner" style="display:none" role="alert"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><span id="no-firebase-text"></span></div>
     <div class="sheet-head">
       <div><h2 id="who-title">Who played</h2><div class="note who-day" id="who-day"></div></div>
       <button class="btn btn-secondary btn-sm" onclick="toggleAddPlayer()" id="add-player-btn">Edit names</button>
@@ -804,6 +808,7 @@
   <div class="top"><div class="stats" id="sessions-top" style="margin-top:0;padding-bottom:0"></div></div>
   <div class="sheet">
     <div class="sheet-head"><h2>All sessions</h2><button class="btn btn-danger btn-sm" onclick="clearAllSessions()">Clear all</button></div>
+    <div id="double-list"></div>
     <div id="sessions-list"></div>
   </div>
 </section>
@@ -968,7 +973,7 @@
 
 <nav class="tabs" aria-label="Sections">
   <button class="tab active" onclick="switchTab('record')" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-record"/></svg>Record</button>
-  <button class="tab" onclick="switchTab('sessions')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Sessions</button>
+  <button class="tab" onclick="switchTab('sessions')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Sessions<span class="bdg" id="bdg-sessions" hidden></span></button>
   <button class="tab" onclick="switchTab('summary')"><svg class="ic" aria-hidden="true"><use href="#i-rupee"/></svg>Summary</button>
   <button class="tab" onclick="switchTab('rivalry')"><svg class="ic" aria-hidden="true"><use href="#i-versus"/></svg>1v1<span class="bdg" id="bdg-rivalry" hidden></span></button>
   <button class="tab" onclick="switchTab('tourney')"><svg class="ic" aria-hidden="true"><use href="#i-cup"/></svg>Tourney<span class="bdg" id="bdg-tourney" hidden></span></button>
@@ -1039,8 +1044,9 @@ document.addEventListener('keydown',e=>{
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, getDocs, deleteDoc,
-  doc, setDoc, getDoc, onSnapshot
+  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, addDoc, getDocs, deleteDoc, doc, setDoc, updateDoc, onSnapshot,
+  arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ── GLOBALS ──────────────────────────────────────────────
@@ -1185,7 +1191,8 @@ const monthKey=(y,m)=>`${y}-${String(m+1).padStart(2,'0')}`;
 function subscribeToPayments(){
   if(!db) return;
   if(unsubscribePayments) unsubscribePayments();
-  unsubscribePayments=onSnapshot(doc(db,'config','payments'),snap=>{
+  unsubscribePayments=onSnapshot(doc(db,'config','payments'),META,snap=>{
+    note('payments',snap);
     payments=(snap.exists()&&snap.data().months)||{};
     renderSummary();
     renderHome();
@@ -1210,7 +1217,7 @@ function dueBook(y,m){
 async function writePaid(key,list){
   const at=new Date().toISOString(), by=whoAmI()||null, m={};
   list.forEach(([name,amount])=>{ m[name]={amount,at,by}; });
-  await setDoc(doc(db,'config','payments'),{months:{[key]:m}},{merge:true});
+  await send(setDoc(doc(db,'config','payments'),{months:{[key]:m}},{merge:true}));
 }
 function setPaid(i,on){
   if(!db){showToast('Not connected!',true);return;}
@@ -1276,7 +1283,7 @@ function showEditing(){
 function updateSession(date){
   const id=editingSession.id, data={date,hours:sessionHours,players:[...selectedPlayers]};
   requireAdminPass(async ()=>{
-    try { await setDoc(doc(db,'sessions',id),data,{merge:true}); cancelEdit(); showToast('Session updated'); }
+    try { await send(updateDoc(doc(db,'sessions',id),data)); cancelEdit(); saved('Session updated'); }
     catch(e){showToast('Error: '+e.message,true);}
   },{unlock:true,cta:'Update session',message:'Enter the admin password to change a saved session. It stays unlocked for 10 minutes.'});
 }
@@ -1307,7 +1314,7 @@ window.sendFix=async function(id){
   const won=a>b, data=m.type==='doubles'
     ?{scoreA:a,scoreB:b,winningTeam:won?m.teamA:m.teamB,losingTeam:won?m.teamB:m.teamA}
     :{s1:a,s2:b,winner:won?m.p1:m.p2,loser:won?m.p2:m.p1,winnerScore:Math.max(a,b),loserScore:Math.min(a,b)};
-  try { await setDoc(doc(db,'matches',id),{...data,confirmed:false,loggedBy:whoAmI()},{merge:true}); closeAsk(); showToast('Corrected score sent'); }
+  try { await send(updateDoc(doc(db,'matches',id),{...data,confirmed:false,loggedBy:whoAmI()})); closeAsk(); saved('Corrected score saved'); }
   catch(e){showToast('Error: '+e.message,true);}
 };
 
@@ -1338,8 +1345,10 @@ let unsubscribeAdminPass = null, adminUntil = 0, pendingUnlock = false;
 function subscribeToAdminPass(){
   if(!db) return;
   if(unsubscribeAdminPass) unsubscribeAdminPass();
-  unsubscribeAdminPass=onSnapshot(doc(db,'config','adminPass'),snap=>{
+  unsubscribeAdminPass=onSnapshot(doc(db,'config','adminPass'),META,snap=>{
     adminPassHash = snap.exists() ? snap.data().hash : null;
+    // only the server can say that no password has been set yet
+    adminKnown = snap.exists() || !snap.metadata.fromCache;
   });
 }
 
@@ -1352,6 +1361,7 @@ function hashPass(pw){ return btoa(unescape(encodeURIComponent(pw))); }
 // gets prompted to create one (acts as the group's shared password going forward).
 window.requireAdminPass=function(action, opts){
   opts = opts || {};
+  if(!adminKnown){ showToast('Connect to the internet once so this phone can check the admin password.',true); return; }
   if(opts.unlock && Date.now()<adminUntil){ action(); return; }
   pendingDeleteAction = action;
   pendingUnlock = !!opts.unlock;
@@ -1392,6 +1402,7 @@ window._submitAdminPass=async function(){
     // first time setup — this becomes the shared password
     try {
       const h=hashPass(pw);
+      if(!live||!navigator.onLine){ showToast('Connect to the internet to set the first admin password.',true); return; }
       await setDoc(doc(db,'config','adminPass'),{hash:h});
       adminPassHash=h;
       if(pendingUnlock) adminUntil=Date.now()+6e5;
@@ -1413,61 +1424,150 @@ window._submitAdminPass=async function(){
   if(pendingDeleteAction){ await pendingDeleteAction(); pendingDeleteAction=null; }
 };
 
+// ── OFFLINE ───────────────────────────────────────────────
+// Firebase keeps a copy of everything on this phone and queues what you
+// save without internet. The queue survives closing the app and is sent
+// the next time the app is open with a connection.
+let serverSeen=false, live=false, dbError=false, adminKnown=false;
+const waiting={}, loaded={};   // unsent items and first load, per collection
+
+// Never wait for the server when there is no connection: the change is
+// already saved on the phone. With a connection, wait briefly so that a
+// refused save is still reported instead of a success message.
+function send(p){
+  let late=false;
+  const wait=new Promise(r=>setTimeout(()=>{ late=true; r(); }, live&&navigator.onLine?1500:0));
+  p.catch(e=>{ if(late) showToast(e.code==='not-found'?'That item was deleted on another phone, so your change was skipped':'Could not upload a change: '+e.message,true); });
+  return Promise.race([p,wait]);
+}
+const saved=(msg)=>showToast(live&&navigator.onLine?msg:msg.replace(/[!.]?$/,'')+'. It will upload when you are online.');
+
+const META={includeMetadataChanges:true};
+function note(name,snap){
+  loaded[name]=true;
+  waiting[name]=snap.docs?snap.docs.filter(d=>d.metadata.hasPendingWrites).length:(snap.metadata.hasPendingWrites?1:0);
+  if(!snap.metadata.fromCache) serverSeen=true;
+  if(name==='sessions') live=!snap.metadata.fromCache;
+  dbError=false;
+  renderNet();
+}
+function netFail(e){ console.error('Database:',e); dbError=true; renderNet(); }
+const row=(d)=>({id:d.id,...d.data(),_wait:d.metadata.hasPendingWrites});
+
+let netTimer=null, slow=false;
+function renderNet(){
+  const on=navigator.onLine&&live, n=Object.values(waiting).reduce((a,b)=>a+b,0);
+  // give a normal connection a few seconds before calling it offline
+  if(on){ clearTimeout(netTimer); netTimer=null; slow=false; }
+  else if(!slow&&!netTimer) netTimer=setTimeout(()=>{ netTimer=null; slow=true; renderNet(); },8000);
+  const off=!on&&(slow||!navigator.onLine), ups=n?`${n} to upload`:'';
+  const el=document.getElementById('net-note');
+  el.textContent=dbError?'Database refused the connection':off?(ups?`Offline, ${ups}`:'Offline, showing saved data'):n?(on?'Uploading':`Connecting, ${ups}`):'';
+  el.hidden=!el.textContent;
+  el.classList.toggle('bad',dbError);
+  setFbStatus(dbError?false:on?true:off?'offline':null, ups);
+  const nothing=off&&!serverSeen&&!sessions.length&&!players.length;
+  document.getElementById('no-firebase-record').style.display=dbError||nothing?'flex':'none';
+  document.getElementById('no-firebase-text').textContent=dbError?'The database refused the connection. Ask your admin to check the Firebase rules.':'Nothing is saved on this phone yet. Connect to the internet once to load your group.';
+}
+window.addEventListener('online',renderNet);
+window.addEventListener('offline',renderNet);
+
+// ── TOURNAMENT DOCS ───────────────────────────────────────
+// Each score is stored on its own under results.<match>, so two phones can
+// enter different matches offline without overwriting each other. Scores
+// saved by the earlier version stay in the fixtures list and are still read.
+function readTournament(t){
+  const res=t.results||{}, ed=t.teamEdits||{};
+  t.teams=(t.teams||[]).map(m=>({...m,...(ed[m.id]||{})}));
+  const fx=(t.fixtures||[]).map(f=>({...f,...(res[f.id]||{})})), by=(id)=>fx.find(f=>f.id===id);
+  const s1=by('sf1'), s2=by('sf2'), fin=by('final'), clear=(f)=>{ if(f){ f.teamA=null; f.teamB=null; } };
+  // Until a knockout match has a score, its teams follow the latest results.
+  // Once one semifinal has a score, both keep the teams they were played with.
+  if(!(s1&&s1.played)&&!(s2&&s2.played)){ clear(s1); clear(s2); }
+  if(!(fin&&fin.played)) clear(fin);
+  t.fixtures=progressPlayoffs(t,fx);
+  return t;
+}
+function writeResults(t,list){
+  const at=new Date().toISOString(), data={};
+  list.forEach(f=>{ data['results.'+f.id]={teamA:f.teamA,teamB:f.teamB,scoreA:f.scoreA,scoreB:f.scoreB,played:f.played,confirmed:f.confirmed,loggedBy:f.loggedBy||null,at}; });
+  const sf=list.find(f=>f.stage==='semifinal'&&f.played), other=sf&&t.fixtures.find(f=>f.stage==='semifinal'&&f.id!==sf.id);
+  if(other&&other.teamA!==null){ data[`results.${other.id}.teamA`]=other.teamA; data[`results.${other.id}.teamB`]=other.teamB; }
+  return send(updateDoc(doc(db,'tournaments',t.id),data));
+}
+
+// ── SAME DAY SAVED TWICE ──────────────────────────────────
+// The same-day question can't see a session saved on another offline phone,
+// so check again once both have arrived.
+function doubleSaved(){
+  const days={};
+  sessions.forEach(s=>(days[s.date]=days[s.date]||[]).push(s));
+  return Object.values(days).filter(l=>l.length>1&&l.some(s=>s.savedOffline)&&l.filter(s=>!s.second).length>1
+    &&l.some((s,i)=>l.some((o,k)=>k>i&&(s.players||[]).some(p=>(o.players||[]).includes(p)))));
+}
+function renderDoubles(){
+  const list=doubleSaved();
+  setBadge('sessions',list.length);
+  document.getElementById('double-list').innerHTML=list.map(l=>`<div class="m-card" style="padding:18px">
+    <div class="ttl" style="font-size:18px">${dayOf(l[0].date).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})} was saved ${l.length===2?'twice':l.length+' times'}</div>
+    <p class="note" style="margin:4px 0 12px">One was saved offline, so the app could not warn you. If it is the same session, delete one below. Until then everyone in both is charged for both.</p>
+    <button class="btn btn-secondary btn-sm" onclick="keepBoth('${l[0].date}')">They were separate sessions</button></div>`).join('');
+}
+window.keepBoth=async function(date){
+  try { await Promise.all(sessions.filter(s=>s.date===date).map(s=>send(updateDoc(doc(db,'sessions',s.id),{second:true})))); saved('Both sessions kept'); }
+  catch(e){showToast('Error: '+e.message,true);}
+};
+
 // ── LOCAL STORAGE ────────────────────────────────────────
 function loadLocalPlayers(){players=JSON.parse(localStorage.getItem('players')||'[]');}
 function saveLocalPlayers(){localStorage.setItem('players',JSON.stringify(players));}
 
 // ── FIREBASE ─────────────────────────────────────────────
 async function connectFirebase(cfg){
-  try {
-    if(!firebaseApp) firebaseApp=initializeApp(cfg,'badminton-app');
-    db=getFirestore(firebaseApp);
-    await getDocs(collection(db,'sessions'));
-    setFbStatus(true);
-  } catch(e){
-    console.error('Firebase connection failed:',e);
-    setFbStatus(false);
-    return false;
-  }
-  // Each subscription in its own try/catch — one failure won't affect others
-  try { subscribeToSessions(); } catch(e){ console.warn('sessions sub:',e); }
-  try { subscribeToRate(); } catch(e){ console.warn('rate sub:',e); }
-  try { await syncPlayersFromFirebase(); } catch(e){ console.warn('players sync:',e); }
-  try { subscribeToMatches(); } catch(e){ console.warn('matches sub:',e); }
-  try { subscribeToTournaments(); } catch(e){ console.warn('tournaments sub:',e); }
-  try { subscribeToPayments(); } catch(e){ console.warn('payments sub:',e); }
-  try { subscribeToAdminPass(); } catch(e){ console.warn('admin pass sub:',e); }
-  return true;
+  firebaseApp=initializeApp(cfg,'badminton-app');
+  try { db=initializeFirestore(firebaseApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})}); }
+  catch(e){ console.warn('no offline storage:',e); db=getFirestore(firebaseApp); }
+  // Each subscription answers from this phone first, then from the server
+  subscribeToSessions();
+  subscribeToRate();
+  subscribeToPlayers();
+  subscribeToMatches();
+  subscribeToTournaments();
+  subscribeToPayments();
+  subscribeToAdminPass();
+  renderNet();
+  // ask the phone not to clear saved data when it runs low on space
+  if(matchMedia('(display-mode: standalone)').matches&&navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 }
 
-function setFbStatus(ok){
-  const el=document.getElementById('fb-status-header');
-  el.innerHTML=ok===null?'<span class="fb-status"><span class="fb-status-dot"></span>Connecting</span>'
-    :ok?'<span class="fb-status connected"><span class="fb-status-dot"></span>Connected</span>'
-    :'<span class="fb-status disconnected"><span class="fb-status-dot"></span>Not connected</span>';
-  document.getElementById('menu-btn').classList.toggle('offline',ok===false);
-  const banner=document.getElementById('no-firebase-record');
-  if(banner) banner.style.display=ok===false?'flex':'none';
+function setFbStatus(state,ups=''){
+  const [cls,text]=state===true?['connected',ups?'Uploading':'Online']:state===false?['disconnected','Not connected']:state==='offline'?['','Offline'+(ups?', '+ups:'')]:['','Connecting'];
+  document.getElementById('fb-status-header').innerHTML=`<span class="fb-status ${cls}"><span class="fb-status-dot"></span>${text}</span>`;
+  document.getElementById('menu-btn').classList.toggle('offline',state===false);
 }
 
 // ── SUBSCRIPTIONS ─────────────────────────────────────────
 function subscribeToSessions(){
   if(!db) return;
   if(unsubscribeSessions) unsubscribeSessions();
-  unsubscribeSessions=onSnapshot(collection(db,'sessions'),snap=>{
-    sessions=snap.docs.map(d=>({id:d.id,...d.data()}))
+  unsubscribeSessions=onSnapshot(collection(db,'sessions'),META,snap=>{
+    sessions=snap.docs.map(row)
       .sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    note('sessions',snap);
     renderSessionsList();
     renderSummary();
     renderDates();
     renderHome();
-  });
+    renderDoubles();
+  },netFail);
 }
 
 function subscribeToRate(){
   if(!db) return;
   if(unsubscribeRate) unsubscribeRate();
-  unsubscribeRate=onSnapshot(doc(db,'config','rate'),snap=>{
+  unsubscribeRate=onSnapshot(doc(db,'config','rate'),META,snap=>{
+    note('rate',snap);
     if(snap.exists()){
       const nr=snap.data().value;
       if(nr&&nr!==rate){
@@ -1487,39 +1587,44 @@ function subscribeToRate(){
 function subscribeToMatches(){
   if(!db) return;
   if(unsubscribeMatches) unsubscribeMatches();
-  unsubscribeMatches=onSnapshot(collection(db,'matches'),snap=>{
-    matches=snap.docs.map(d=>({id:d.id,...d.data()}))
+  unsubscribeMatches=onSnapshot(collection(db,'matches'),META,snap=>{
+    matches=snap.docs.map(row)
       .sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     renderMatchLists();
     renderLeaderboard();
     renderH2H();
     renderDates();
     renderHome();
-  });
+    note('matches',snap);
+  },netFail);
 }
 
 // ── PLAYERS ──────────────────────────────────────────────
-async function syncPlayersFromFirebase(){
+let unsubscribePlayers=null;
+function subscribeToPlayers(){
   if(!db) return;
-  try {
-    const snap=await getDoc(doc(db,'config','players'));
-    if(snap.exists()){ players=snap.data().list||[]; saveLocalPlayers(); }
-    else if(players.length) await pushPlayersToFirebase();
-  } catch(e){}
-  renderPlayers();
-  renderPlayersGrid();
-  checkIdentity();
-  renderHome();
+  if(unsubscribePlayers) unsubscribePlayers();
+  unsubscribePlayers=onSnapshot(doc(db,'config','players'),META,snap=>{
+    note('players',snap);
+    if(!snap.metadata.fromCache) localStorage.setItem('players_synced','1');
+    // Until the server's list has reached this phone once, only add to the names saved here
+    const known=localStorage.getItem('players_synced')==='1';
+    if(snap.exists()){ const list=snap.data().list||[]; players=known?list:[...new Set([...players,...list])]; saveLocalPlayers(); }
+    else if(!known||snap.metadata.fromCache) return;   // never replace the shared list from memory
+    else if(players.length) send(setDoc(doc(db,'config','players'),{list:players}));
+    renderPlayers();
+    renderPlayersGrid();
+    renderPlayerListRecord();
+    checkIdentity();
+    renderHome();
+    renderMatchLists();
+  });
 }
-
-async function pushPlayersToFirebase(){
-  if(!db) return;
-  await setDoc(doc(db,'config','players'),{list:players});
-}
+const pushPlayer=(name,add)=>db?send(setDoc(doc(db,'config','players'),{list:add?arrayUnion(name):arrayRemove(name)},{merge:true})):Promise.resolve();
 
 async function pushRateToFirebase(){
   if(!db) return;
-  await setDoc(doc(db,'config','rate'),{value:rate});
+  await send(setDoc(doc(db,'config','rate'),{value:rate}));
 }
 
 const chipList=(fn)=>players.length?players.map(p=>`<span class="player-chip">${p}<button aria-label="Remove ${p}" onclick="window.${fn}('${p.replace(/'/g,"\\'")}')">${ic('x')}</button></span>`).join(''):'<span class="note">No players yet</span>';
@@ -1560,7 +1665,7 @@ window._togglePlayer=function(name){
 window._removePlayer=async function(name){
   players=players.filter(p=>p!==name);
   saveLocalPlayers();
-  await pushPlayersToFirebase();
+  await pushPlayer(name,false);
   renderPlayers();
   renderPlayersGrid();
 };
@@ -1569,7 +1674,7 @@ window._removePlayerRecord=async function(name){
   players=players.filter(p=>p!==name);
   selectedPlayers.delete(name);
   saveLocalPlayers();
-  await pushPlayersToFirebase();
+  await pushPlayer(name,false);
   renderPlayers();
   renderPlayerListRecord();
   renderPlayersGrid();
@@ -1584,7 +1689,7 @@ window.addPlayer=async function(){
   if(players.includes(name)){showToast('Already added!',true);return;}
   players.push(name); inp.value='';
   saveLocalPlayers();
-  await pushPlayersToFirebase();
+  await pushPlayer(name,true);
   renderPlayers(); renderPlayersGrid();
   showToast('Added '+name);
 };
@@ -1597,7 +1702,7 @@ window.addPlayerFromRecord=async function(){
   if(players.includes(name)){showToast('Already added!',true);return;}
   players.push(name); inp.value='';
   saveLocalPlayers();
-  await pushPlayersToFirebase();
+  await pushPlayer(name,true);
   renderPlayers(); renderPlayerListRecord(); renderPlayersGrid();
   showToast('Added '+name);
 };
@@ -1685,18 +1790,20 @@ window.saveSession=async function(force){
   const same=sessions.filter(s=>s.date===dateVal);
   if(same.length&&force!==true){askDuplicate(same);return;}
   try {
-    await addDoc(collection(db,'sessions'),{
+    await send(addDoc(collection(db,'sessions'),{
       date:dateVal, hours:sessionHours, rate:rate,
-      players:[...selectedPlayers], createdAt:new Date().toISOString()
-    });
+      players:[...selectedPlayers], createdAt:new Date().toISOString(),
+      ...(live&&navigator.onLine?{}:{savedOffline:true}), ...(force===true?{second:true}:{})
+    }));
     selectedPlayers.clear();
     renderPlayersGrid();
-    showToast('Session saved!');
+    saved('Session saved');
   } catch(e){showToast('Error: '+e.message,true);}
 };
 
 window.clearAllSessions=async function(){
   if(!db){showToast('Not connected!',true);return;}
+  if(!live||!navigator.onLine){showToast('Connect to the internet to clear all sessions.',true);return;}
   if(sessions.length===0){showToast('No sessions to clear!',true);return;}
   if(!confirm(`Delete all ${sessions.length} session(s)?\n\nPlayer names and rate will be kept.`)) return;
   requireAdminPass(async ()=>{
@@ -1712,8 +1819,8 @@ window.deleteSession=async function(id){
   if(!db) return;
   requireAdminPass(async ()=>{
     try {
-      await deleteDoc(doc(db,'sessions',id));
-      showToast('Session deleted');
+      await send(deleteDoc(doc(db,'sessions',id)));
+      saved('Session deleted');
     } catch(e){showToast('Error: '+e.message,true);}
   }, {message:'Enter the admin password to delete this session.'});
 };
@@ -1735,7 +1842,7 @@ function renderSessionsList(){
     if(m!==month){ html+=`${month?'</div>':''}<h3 class="sub">${m}</h3><div class="rows">`; month=m; }
     html+=`<div class="row session">
       <div class="dayblock"><b>${d.getDate()}</b><small>${d.toLocaleDateString('en-IN',{weekday:'short'})}</small></div>
-      <div class="main"><div class="ttl">${(s.players||[]).join(', ')}</div><div class="meta">${plural(n,'player')}, ${s.hours} h at ₹${s.rate||rate}</div></div>
+      <div class="main"><div class="ttl">${(s.players||[]).join(', ')}</div><div class="meta">${plural(n,'player')}, ${s.hours} h at ₹${s.rate||rate}</div>${s._wait?'<div class="meta" style="color:var(--wait)">Waiting to upload</div>':''}</div>
       <div class="amt">${money(costOf(s)*n)}</div>
       <button class="round quiet" onclick="deleteSession('${s.id}')" aria-label="Delete session of ${fmtDate(s.date)}">${ic('trash')}</button>
     </div>`;
@@ -1867,13 +1974,13 @@ window.logMatch=async function(){
     if(s1===s2){showToast('Scores cannot be equal!',true);return;}
     const winner=s1>s2?p1:p2, loser=s1>s2?p2:p1;
     try {
-      await addDoc(collection(db,'matches'),{
+      await send(addDoc(collection(db,'matches'),{
         type:'singles',p1,p2,s1,s2,winner,loser,
         winnerScore:Math.max(s1,s2),loserScore:Math.min(s1,s2),
         date:dateVal,confirmed:false,loggedBy:[p1,p2].includes(whoAmI())?whoAmI():p1,createdAt:new Date().toISOString()
-      });
+      }));
       ['match-p1','match-p2','match-s1','match-s2'].forEach(id=>document.getElementById(id).value='');
-      showToast('Singles match submitted!');
+      saved('Singles match submitted');
     } catch(e){showToast('Error: '+e.message,true);}
   } else {
     const a1=document.getElementById('match-a1').value;
@@ -1890,26 +1997,26 @@ window.logMatch=async function(){
     const winningTeam=teamAWon?[a1,a2]:[b1,b2];
     const losingTeam=teamAWon?[b1,b2]:[a1,a2];
     try {
-      await addDoc(collection(db,'matches'),{
+      await send(addDoc(collection(db,'matches'),{
         type:'doubles',teamA:[a1,a2],teamB:[b1,b2],
         scoreA:ds1,scoreB:ds2,winningTeam,losingTeam,
         date:dateVal,confirmed:false,loggedBy:[a1,a2,b1,b2].includes(whoAmI())?whoAmI():a1,createdAt:new Date().toISOString()
-      });
+      }));
       ['match-a1','match-a2','match-b1','match-b2','match-ds1','match-ds2'].forEach(id=>document.getElementById(id).value='');
-      showToast('Doubles match submitted!');
+      saved('Doubles match submitted');
     } catch(e){showToast('Error: '+e.message,true);}
   }
 };
 
 window.confirmMatch=async function(id){
   if(!db) return;
-  try { await setDoc(doc(db,'matches',id),{confirmed:true},{merge:true}); showToast('Match confirmed!'); }
+  try { await send(updateDoc(doc(db,'matches',id),{confirmed:true})); saved('Match confirmed'); }
   catch(e){showToast('Error: '+e.message,true);}
 };
 
 window.deleteMatch=async function(id){
   requireAdminPass(async ()=>{
-    try { await deleteDoc(doc(db,'matches',id)); showToast('Match deleted'); }
+    try { await send(deleteDoc(doc(db,'matches',id))); saved('Match deleted'); }
     catch(e){showToast('Error: '+e.message,true);}
   }, {message:'Enter the admin password to delete this 1v1 match.'});
 };
@@ -1938,7 +2045,7 @@ function renderMatchLists(){
     const B=isD?{who:(m.teamB||[]).join(' & '),pts:m.scoreB,win:!A.win}:{who:m.p2,pts:m.s2,win:m.winner===m.p2};
     const side=x=>`<div class="m-side ${x.win?'win':''}"><span class="who">${x.who}</span><span class="pts">${x.pts}</span></div>`;
     return `<div class="m-card">
-      <div class="m-head"><span><b>${isD?'Doubles':'Singles'}</b>, ${fmtDate(m.date)}</span>
+      <div class="m-head"><span><b>${isD?'Doubles':'Singles'}</b>, ${fmtDate(m.date)}${m._wait?', waiting to upload':''}</span>
         <button class="round quiet" onclick="deleteMatch('${m.id}')" aria-label="Delete this match">${ic('trash')}</button></div>
       ${side(A)}${side(B)}
       ${isPending?`<div class="m-foot"><span class="state wait">${ic('clock')}${canConfirm?'Is this right?':inMatch?'Waiting for your opponent':'Waiting for an opponent'}</span>
@@ -2066,8 +2173,9 @@ let selectedTourneyId = null;
 function subscribeToTournaments(){
   if(!db) return;
   if(unsubscribeTournaments) unsubscribeTournaments();
-  unsubscribeTournaments=onSnapshot(collection(db,'tournaments'),snap=>{
-    tournaments=snap.docs.map(d=>({id:d.id,...d.data()}))
+  unsubscribeTournaments=onSnapshot(collection(db,'tournaments'),META,snap=>{
+    note('tournaments',snap);
+    tournaments=snap.docs.map(d=>readTournament(row(d)))
       .sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
     refreshTourneySelects();
     if(selectedTourneyId) {
@@ -2075,7 +2183,7 @@ function subscribeToTournaments(){
       renderPointsTable();
       renderFixtureSheet();
     }
-  });
+  },netFail);
 }
 
 window.switchTourneyTab=function(tab){
@@ -2402,10 +2510,11 @@ window.createTournament=async function(){
 
   try {
     const actualTotalGames = actualGroupGames + 3; // + SF1, SF2, Final
-    const docRef = await addDoc(collection(db,'tournaments'),{
+    const docRef = doc(collection(db,'tournaments'));
+    await send(setDoc(docRef,{
       name, mode:tourneyMode, teams, totalGames:actualTotalGames, fixtures, scorer,
       createdAt:new Date().toISOString()
-    });
+    }));
     if(actualTotalGames!==totalGames){
       showToast(`Created! Adjusted to ${actualGroupGames} balanced group games (+ SF + Final = ${actualTotalGames} total) so every team plays equally.`);
     } else {
@@ -2427,7 +2536,7 @@ function refreshTourneySelects(){
   const selF=document.getElementById('tourney-select-fixtures');
   const selP=document.getElementById('tourney-select-points');
   if(selF){
-    const prev=selF.value;
+    const prev=selectedTourneyId||selF.value;
     selF.innerHTML=opts;
     if(tournaments.find(t=>t.id===prev)) selF.value=prev;
     else if(tournaments.length) selF.value=tournaments[0].id;
@@ -2506,10 +2615,9 @@ function renderManageTeams(){
 window.updateTeamColor=async function(teamId, newColor){
   const t=getSelectedTournament();
   if(!t) return;
-  const teams=t.teams.map(team=> team.id===teamId ? {...team, color:newColor} : team);
   try {
-    await setDoc(doc(db,'tournaments',t.id), {teams}, {merge:true});
-    showToast('Team color updated');
+    await send(updateDoc(doc(db,'tournaments',t.id), {[`teamEdits.${teamId}.color`]:newColor}));
+    saved('Team colour updated');
   } catch(e){ showToast('Error: '+e.message, true); }
 };
 
@@ -2518,10 +2626,9 @@ window.updateTeamName=async function(teamId, newName){
   if(!t) return;
   const trimmed=newName.trim();
   if(!trimmed){ showToast('Team name cannot be empty!', true); renderManageTeams(); return; }
-  const teams=t.teams.map(team=> team.id===teamId ? {...team, name:trimmed} : team);
   try {
-    await setDoc(doc(db,'tournaments',t.id), {teams}, {merge:true});
-    showToast('Team name updated');
+    await send(updateDoc(doc(db,'tournaments',t.id), {[`teamEdits.${teamId}.name`]:trimmed}));
+    saved('Team name updated');
   } catch(e){ showToast('Error: '+e.message, true); }
 };
 
@@ -2529,7 +2636,7 @@ window.updateScorer=async function(newScorer){
   const t=getSelectedTournament();
   if(!t) return;
   try {
-    await setDoc(doc(db,'tournaments',t.id), {scorer:newScorer||null}, {merge:true});
+    await send(updateDoc(doc(db,'tournaments',t.id), {scorer:newScorer||null}));
     showToast(newScorer ? `${newScorer} is now the Scorer` : 'Scorer removed');
   } catch(e){ showToast('Error: '+e.message, true); }
 };
@@ -2653,16 +2760,10 @@ async function submitTourneyResult(fixtureId, sa, sb){
   if(sa===sb){showToast('Scores cannot be equal!',true);return;}
 
   const cu=localStorage.getItem('badminton_identity')||'';
-  const fixtures=t.fixtures.map(f=>{
-    if(f.id===fixtureId){
-      return {...f, scoreA:sa, scoreB:sb, played:true, confirmed:false, loggedBy:cu};
-    }
-    return f;
-  });
-
+  const f=t.fixtures.find(x=>x.id===fixtureId);
   try {
-    await setDoc(doc(db,'tournaments',t.id), {fixtures}, {merge:true});
-    showToast('Result submitted! Waiting for confirmation.');
+    await writeResults(t,[{...f, scoreA:sa, scoreB:sb, played:true, confirmed:false, loggedBy:cu}]);
+    saved('Result submitted');
   } catch(e){ showToast('Error: '+e.message,true); }
 }
 
@@ -2681,11 +2782,10 @@ window.logTourneyMatchFromSheet=async function(fixtureId){
 window.confirmTourneyMatch=async function(fixtureId){
   const t=getSelectedTournament();
   if(!t) return;
-  let fixtures=t.fixtures.map(f=>f.id===fixtureId ? {...f, confirmed:true} : f);
-  fixtures=progressPlayoffs(t, fixtures);
+  const f=t.fixtures.find(x=>x.id===fixtureId);
   try {
-    await setDoc(doc(db,'tournaments',t.id), {fixtures}, {merge:true});
-    showToast('Result confirmed!');
+    await writeResults(t,[{...f, confirmed:true}]);
+    saved('Result confirmed');
   } catch(e){ showToast('Error: '+e.message,true); }
 };
 
@@ -2745,26 +2845,13 @@ window.resetTourneyMatch=function(fixtureId){
   if(!t) return;
   requireAdminPass(async ()=>{
     try {
-      let fixtures=t.fixtures.map(f=>{
-        if(f.id===fixtureId){
-          return {...f, scoreA:null, scoreB:null, played:false, confirmed:false, loggedBy:null};
-        }
-        return f;
-      });
-
-      // Cascade: if resetting a semifinal, also clear the Final if it had
-      // already been populated from these semifinal results.
-      if(fixtureId==='sf1' || fixtureId==='sf2'){
-        fixtures=fixtures.map(f=>{
-          if(f.id==='final' && f.teamA!==null){
-            return {...f, teamA:null, teamB:null, scoreA:null, scoreB:null, played:false, confirmed:false, loggedBy:null};
-          }
-          return f;
-        });
-      }
-
-      await setDoc(doc(db,'tournaments',t.id), {fixtures}, {merge:true});
-      showToast('Score reset — ready to re-enter');
+      const blank={scoreA:null, scoreB:null, played:false, confirmed:false, loggedBy:null};
+      const f=t.fixtures.find(x=>x.id===fixtureId), fin=t.fixtures.find(x=>x.id==='final');
+      const list=[{...f,...blank}];
+      // resetting a semifinal also clears the final that came from it
+      if((fixtureId==='sf1'||fixtureId==='sf2')&&fin&&fin.teamA!==null) list.push({...fin,...blank,teamA:null,teamB:null});
+      await writeResults(t,list);
+      saved('Score deleted');
     } catch(e){ showToast('Error: '+e.message,true); }
   }, {message:'Enter the admin password to delete this match score.'});
 };
@@ -2776,9 +2863,9 @@ window.deleteTournament=async function(){
   if(!confirm(`Delete tournament "${t.name}"? This cannot be undone.`)) return;
   requireAdminPass(async ()=>{
     try {
-      await deleteDoc(doc(db,'tournaments',t.id));
+      await send(deleteDoc(doc(db,'tournaments',t.id)));
       selectedTourneyId=null;
-      showToast('Tournament deleted');
+      saved('Tournament deleted');
     } catch(e){ showToast('Error: '+e.message,true); }
   }, {message:`Enter the admin password to delete "${t.name}".`});
 };
@@ -2860,7 +2947,6 @@ function renderPointsTable(){
   renderSummary();
   updateSaveBar();
   syncPressed();
-  setFbStatus(null);
   await connectFirebase(FIREBASE_CONFIG);
 })();
 
